@@ -1,0 +1,10 @@
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+extend-exclude = [
+  "License_Plate_Detection_Pytorch-master",
+  "_backup_before_improve_20261206",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
