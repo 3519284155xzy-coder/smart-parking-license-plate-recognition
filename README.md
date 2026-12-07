@@ -85,6 +85,28 @@ YOLOv8、PaddleOCR、HyperLPR3、MTCNN、STN 与 LPRNet，支持图片、视频�
 | 算法校正 | MTCNN、STN、透视变换、轮廓检测 |
 | 自动化检查 | GitHub Actions、`unittest`、`compileall` |
 
+## 代码架构
+
+界面、识别调度和算法实现已经分层，避免将图片、视频、摄像头和绘图逻辑继续
+堆积在单一文件中。
+
+| 层级 | 模块 | 职责 |
+| --- | --- | --- |
+| 应用入口 | `main.py` | 初始化 Qt 应用并启动主窗口 |
+| 主窗口 | `plate_app/ui/main_window.py` | 页面导航与窗口生命周期 |
+| 业务页面 | `plate_app/license_plate_page.py` | 图片、视频和摄像头工作流编排 |
+| 界面组件 | `plate_app/ui/components.py` | 控件创建、布局和信号连接 |
+| 界面样式 | `plate_app/ui/styles.py` | 集中维护 QSS 样式 |
+| 图像绘制 | `plate_app/ui/rendering.py` | 检测框、车牌标签和 OpenCV/Qt 图像转换 |
+| 摄像头服务 | `plate_app/services/camera.py` | 跨平台打开与切换摄像头 |
+| 识别服务 | `plate_app/services/recognition.py` | 统一图片、视频和摄像头帧的算法调用 |
+| 结果工具 | `plate_app/result_utils.py` | 统一旧接口结果格式和失败消息判断 |
+| 算法实现 | 根目录三个算法模块 | YOLO、OCR、MTCNN、STN、LPRNet 具体实现 |
+
+`plate_app/window.py` 保留为兼容导出入口。已有代码可以继续从该模块导入
+`MainApplication` 和 `LicensePlateDetectionApp`，但新代码应直接引用对应的
+UI 或业务模块。
+
 ## 处理流程
 
 ```mermaid
@@ -108,9 +130,19 @@ flowchart LR
 .
 ├── main.py                                  # 极简应用入口
 ├── plate_app/
-│   ├── window.py                            # PyQt5 界面与交互编排
+│   ├── license_plate_page.py                # 图片/视频/摄像头工作流
 │   ├── algorithms.py                        # 算法选择与结果协议适配
-│   └── config.py                            # 字体、路径等全局配置
+│   ├── config.py                            # 字体、路径等全局配置
+│   ├── result_utils.py                      # 纯结果格式与状态判断工具
+│   ├── services/
+│   │   ├── camera.py                        # 跨平台摄像头服务
+│   │   └── recognition.py                   # 识别会话与统一结果适配
+│   ├── ui/
+│   │   ├── components.py                    # 页面控件与布局
+│   │   ├── main_window.py                   # 主窗口与导航
+│   │   ├── rendering.py                     # 检测框、标签和图像显示
+│   │   └── styles.py                        # 集中维护的 QSS 样式
+│   └── window.py                            # 兼容导出入口
 ├── YOLOV8_and_PaddleOCR.py                  # YOLOv8 + PaddleOCR 实现
 ├── YOLOV8_and_HyperLPR3.py                  # YOLOv8 + HyperLPR3 实现
 ├── MTCNN_STN_LPRNet.py                      # MTCNN + STN + LPRNet 封装
@@ -120,7 +152,8 @@ flowchart LR
 ├── project_utils.py                         # 图片读取与临时文件工具
 ├── SimHei.ttf                               # 中文标签字体
 ├── tests/
-│   └── test_algorithm_adapter.py            # 算法兼容层单元测试
+│   ├── test_algorithm_adapter.py            # 算法兼容层单元测试
+│   └── test_result_utils.py                 # 结果处理纯函数测试
 ├── docs/
 │   ├── images/
 │   │   ├── main-interface.png                # 系统主界面截图
@@ -248,7 +281,8 @@ ruff check .
 
 1. 使用 Python 3.10 检出代码。
 2. 编译检查全部 Python 文件。
-3. 运行不依赖大型模型的算法适配层单元测试。
+3. 使用 Ruff 检查应用代码风格和导入顺序。
+4. 运行不依赖大型模型的结果适配层单元测试。
 
 CI 当前定位为快速检查，不会下载模型或在 CI 中运行完整推理。
 

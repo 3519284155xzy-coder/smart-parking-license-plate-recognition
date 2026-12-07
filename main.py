@@ -9,7 +9,7 @@ import sys
 from PyQt5.QtWidgets import QApplication
 
 from plate_app.config import app_font
-from plate_app.window import MainApplication
+from plate_app.ui.main_window import MainApplication
 
 
 def main() -> int:

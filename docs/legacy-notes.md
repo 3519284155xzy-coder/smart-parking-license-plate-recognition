@@ -2,11 +2,14 @@
 
 ---
 
+> 本文档记录重构前的实现和兼容性背景。当前项目结构、安装方法与算法说明
+> 以根目录 `README.md` 为准；根目录 `main.py` 现在只负责启动应用。
+
 ## 项目概述
 
 本项目整合了多种车牌检测与识别的方案。主要模块：
 
-- **GUI 主程序（root/main.py）**：基于 PyQt5 的桌面演示程序，便于切换并测试不同识别方案、查看视频/摄像头结果。
+- **桌面应用（plate_app/）**：基于 PyQt5 的界面、业务编排、图像绘制和识别服务。
 - **MTCNN + STN + LPRNet（License_Plate_Detection_Pytorch-master）**：基于 PyTorch 的两阶段方案（MTCNN 做检测、STN 做变形校正、LPRNet 做识别）。
 - **YOLOv8 + PaddleOCR（YOLOV8_and_PaddleOCR.py）**：基于 ultralytics 的目标检测 + PaddleOCR 文字识别的组合实现。
 - **YOLOv8 + HyperLPR3（YOLOV8_and_HyperLPR3.py）**：YOLOv8 做车牌定位，结合 HyperLPR 或自定义后处理的识别实现。

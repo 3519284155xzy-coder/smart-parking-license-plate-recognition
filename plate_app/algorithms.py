@@ -10,7 +10,6 @@ import importlib
 from types import ModuleType
 from typing import Any, Optional, Tuple
 
-
 ALGORITHM_MODULES = {
     "YOLOv8 + PaddleOCR": "YOLOV8_and_PaddleOCR",
     "YOLOv8 + HyperLPR3": "YOLOV8_and_HyperLPR3",

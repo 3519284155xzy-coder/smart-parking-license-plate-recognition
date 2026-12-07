@@ -5,7 +5,6 @@ from pathlib import Path
 
 from PyQt5.QtGui import QFont
 
-
 IS_WINDOWS = platform.system() == "Windows"
 IS_MACOS = platform.system() == "Darwin"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
