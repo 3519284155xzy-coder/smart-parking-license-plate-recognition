@@ -12,6 +12,13 @@ YOLOv8、PaddleOCR、HyperLPR3、MTCNN、STN 与 LPRNet，支持图片、视频�
 > 本项目用于学习、演示与研究。采集、存储、展示或分享车牌图片前，请确认
 > 当地的隐私、数据保护和场所管理要求，并获得必要授权。
 
+## 界面预览
+
+![系统主界面](docs/images/main-interface.png)
+
+界面从左到右依次提供功能菜单、检测控制与算法选择，以及原始画面、车牌预览
+和识别结果。检测框、车牌信息标签与结果卡片会同步更新。
+
 ## 项目亮点
 
 - **三种识别方案**：可在同一界面中切换 YOLOv8 + PaddleOCR、YOLOv8 +
@@ -58,6 +65,13 @@ YOLOv8、PaddleOCR、HyperLPR3、MTCNN、STN 与 LPRNet，支持图片、视频�
 ```
 
 因此 GUI 不需要为每个算法分别编写不同的结果解析分支。
+
+### 识别效果
+
+![车牌识别结果示例](docs/images/recognition-result.png)
+
+上图为使用项目自带样例运行 YOLOv8 + PaddleOCR 得到的实际结果，包含车牌
+定位与信息标注、校正后的车牌区域，以及车牌号码和类型。
 
 ## 技术栈
 
@@ -108,6 +122,9 @@ flowchart LR
 ├── tests/
 │   └── test_algorithm_adapter.py            # 算法兼容层单元测试
 ├── docs/
+│   ├── images/
+│   │   ├── main-interface.png                # 系统主界面截图
+│   │   └── recognition-result.png            # 识别效果示例
 │   └── legacy-notes.md                      # 历史实现与适配说明
 ├── .github/workflows/ci.yml                 # GitHub Actions 快速检查
 ├── requirements.txt                         # 运行时依赖
