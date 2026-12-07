@@ -260,11 +260,12 @@ class LicensePlateDetectionApp(QWidget):
             return image
 
         image_h, image_w = image.shape[:2]
+        plate_w = max(1, x2 - x1)
         plate_h = max(1, y2 - y1)
-        # 标签随画面和车牌高度放大，避免绘制到原图后再缩放时小到无法辨认。
+        # 字号跟随图片中的车牌本身，保持略大于车牌字符但不过度遮挡画面。
         font_size = max(
-            48,
-            min(240, round(max(image_w * 0.10, plate_h * 1.25))),
+            18,
+            min(72, round(max(plate_w * 0.26, plate_h * 0.95))),
         )
 
         try:
