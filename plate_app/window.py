@@ -9,7 +9,7 @@ import os
 import time
 
 from plate_app.algorithms import get_algorithm_module, recognize_image
-from plate_app.config import IS_MACOS, IS_WINDOWS, app_font
+from plate_app.config import IS_MACOS, IS_WINDOWS, PLATE_LABEL_FONT_PATH, app_font
 from project_utils import read_image, remove_file, write_temporary_image
 
 def open_camera(index):
@@ -249,55 +249,115 @@ class LicensePlateDetectionApp(QWidget):
         与硬件端项目在车牌上方显示车牌号/类型的效果保持一致。"""
         if image is None or plate_box is None:
             return image
-        x1, y1, x2, y2 = plate_box
+        try:
+            x1, y1, x2, y2 = (int(round(float(value))) for value in plate_box)
+        except (TypeError, ValueError):
+            return image
         overlay_text = (plate_text or "").strip()
         if plate_color and plate_color != "未知":
             overlay_text = f"{overlay_text}  {plate_color}" if overlay_text else plate_color
         if not overlay_text:
             return image
+
+        image_h, image_w = image.shape[:2]
+        plate_h = max(1, y2 - y1)
+        # 标签随画面和车牌高度放大，避免绘制到原图后再缩放时小到无法辨认。
+        font_size = max(
+            48,
+            min(240, round(max(image_w * 0.10, plate_h * 1.25))),
+        )
+
         try:
             from PIL import Image, ImageDraw, ImageFont
-            base_w = image.shape[1]
-            font_size = max(20, min(56, int(base_w * 0.035)))
-            font_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'SimHei.ttf')
-            if not os.path.exists(font_path):
-                raise FileNotFoundError(font_path)
-            font = ImageFont.truetype(font_path, font_size)
-            dummy_draw = ImageDraw.Draw(Image.new('RGB', (10, 10)))
-            try:
-                text_w, text_h = dummy_draw.textsize(overlay_text, font=font)
-            except Exception:
-                bbox = dummy_draw.textbbox((0, 0), overlay_text, font=font)
-                text_w, text_h = bbox[2] - bbox[0], bbox[3] - bbox[1]
 
-            bg_left = max(0, int(x1))
-            bg_right = min(int(x1 + text_w + 16), image.shape[1] - 1)
-            if int(y1) - text_h - 10 >= 4:
-                bg_top = int(y1) - text_h - 10
-                bg_bottom = int(y1) - 2
+            if not PLATE_LABEL_FONT_PATH.is_file():
+                raise FileNotFoundError(str(PLATE_LABEL_FONT_PATH))
+
+            # 为极窄画面缩小字号，保证标签始终完整落在图像内。
+            font = ImageFont.truetype(str(PLATE_LABEL_FONT_PATH), font_size)
+            padding_x = max(6, font_size // 3)
+            padding_y = max(3, font_size // 6)
+            while True:
+                text_box = font.getbbox(overlay_text)
+                text_w = text_box[2] - text_box[0]
+                text_h = text_box[3] - text_box[1]
+                label_w = text_w + padding_x * 2
+                label_h = text_h + padding_y * 2
+                if label_w <= image_w - 4 and label_h <= image_h - 4:
+                    break
+                if font_size <= 10:
+                    raise ValueError("车牌标签超出图像边界")
+                font_size -= 1
+                font = ImageFont.truetype(str(PLATE_LABEL_FONT_PATH), font_size)
+                padding_x = max(6, font_size // 3)
+                padding_y = max(3, font_size // 6)
+
+            # 优先以车牌框中心对齐；靠近画面边缘时自动向内收。
+            label_left = min(
+                max((x1 + x2 - label_w) // 2, 2),
+                max(2, image_w - label_w - 2),
+            )
+            if y1 - label_h - 4 >= 2:
+                label_top = y1 - label_h - 4
             else:
-                bg_top = int(y2) + 8
-                bg_bottom = min(int(bg_top + text_h + 12), image.shape[0] - 1)
-            text_x = bg_left + 8
-            text_y = bg_top + 4
+                label_top = min(y2 + 4, image_h - label_h - 2)
 
             rgb_img = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
             pil_img = Image.fromarray(rgb_img)
             draw = ImageDraw.Draw(pil_img)
-            # 黄色底色（RGB 255,255,0），黑色文字
-            draw.rectangle([(bg_left, bg_top), (bg_right, bg_bottom)], fill=(255, 255, 0))
-            draw.text((text_x, text_y), overlay_text, font=font, fill=(0, 0, 0))
+            label_right = label_left + label_w
+            label_bottom = label_top + label_h
+            draw.rounded_rectangle(
+                [(label_left, label_top), (label_right, label_bottom)],
+                radius=max(2, font_size // 5),
+                fill=(255, 214, 0),
+                outline=(35, 35, 35),
+                width=max(1, font_size // 40),
+            )
+            draw.text(
+                (label_left + padding_x - text_box[0],
+                 label_top + padding_y - text_box[1]),
+                overlay_text,
+                font=font,
+                fill=(0, 0, 0),
+            )
             return cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
         except Exception:
-            # 兜底：OpenCV 绘制黄色底 + 黑色文字（中文可能乱码）
-            text_y = max(0, int(y1) - 12)
-            label_h = 30
-            label_top = max(0, int(y1) - label_h)
-            cv2.rectangle(image, (int(x1), label_top),
-                          (min(int(x1) + max(120, len(overlay_text) * 18), image.shape[1] - 1),
-                           int(y1)), (0, 255, 255), -1)
-            cv2.putText(image, overlay_text, (int(x1) + 4, text_y),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 2, cv2.LINE_AA)
+            # 兜底：OpenCV 无法绘制中文，仅显示可安全渲染的英文字符，避免问号。
+            fallback_text = overlay_text.encode("ascii", "ignore").decode("ascii").strip()
+            font_scale = max(0.65, min(1.2, font_size / 80))
+            thickness = max(1, round(font_scale * 2))
+            (text_w, text_h), baseline = cv2.getTextSize(
+                fallback_text or "plate",
+                cv2.FONT_HERSHEY_SIMPLEX,
+                font_scale,
+                thickness,
+            )
+            label_w = text_w + 12
+            label_h = text_h + baseline + 8
+            label_left = min(max(x1, 0), max(0, image_w - label_w - 1))
+            label_top = y1 - label_h - 4
+            if label_top < 0:
+                label_top = min(y2 + 4, image_h - label_h - 1)
+            label_top = max(0, label_top)
+            cv2.rectangle(
+                image,
+                (label_left, label_top),
+                (label_left + label_w, label_top + label_h),
+                (0, 214, 255),
+                -1,
+            )
+            if fallback_text:
+                cv2.putText(
+                    image,
+                    fallback_text,
+                    (label_left + 6, label_top + 4 + text_h),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    font_scale,
+                    (0, 0, 0),
+                    thickness,
+                    cv2.LINE_AA,
+                )
             return image
 
     def update_status_display(self):
